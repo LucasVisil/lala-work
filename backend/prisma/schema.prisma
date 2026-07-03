@@ -109,6 +109,7 @@ model Pedido {
   modeloId            Int?          @map("modelo_id")
   modelo              ModeloCaixa?  @relation(fields: [modeloId], references: [id])
   nomeProduto         String        @map("nome_produto")
+  nomeVariacao        String?       @map("nome_variacao")  // Coluna P: "Nome da variação" (ex: 25, 15, 10)
   quantidade          Int
   precoPago           Decimal?      @db.Decimal(10, 2) @map("preco_pago")
   prazoEnvio          DateTime?     @map("prazo_envio")

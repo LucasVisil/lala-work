@@ -14,6 +14,7 @@ const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 
 const COLUNAS = {
   idPedido: 'ID do pedido',
   nomeProduto: 'Nome do Produto',
+  nomeVariacao: 'Nome da variação',
   quantidade: 'Quantidade',
   precoPago: 'Preço acordado',
   prazoEnvio: 'Data prevista de envio',
@@ -107,6 +108,7 @@ router.post('/preview', upload.single('planilha'), async (req: AuthRequest, res:
       novos.push({
         idShopee,
         nomeProduto,
+        nomeVariacao: row[COLUNAS.nomeVariacao] ? String(row[COLUNAS.nomeVariacao]) : undefined,
         quantidade: Number(row[COLUNAS.quantidade] || 1),
         modeloId,
         precoPago: Number(row[COLUNAS.precoPago] || 0) || undefined,
@@ -202,6 +204,7 @@ router.post('/confirmar', async (req: AuthRequest, res: Response): Promise<void>
           data: {
             idShopee: dados.idShopee,
             nomeProduto: dados.nomeProduto,
+            nomeVariacao: dados.nomeVariacao,
             quantidade: dados.quantidade,
             usuarioId: req.userId!,
             compradorId,

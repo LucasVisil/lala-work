@@ -27,7 +27,7 @@
       <!-- ③ CHIPS: quantidade + prazo + preço -->
       <div class="chips-producao">
         <div class="chip-producao chip-producao--qtd">
-          <div class="chip-num">{{ pedido.quantidade }}</div>
+          <div class="chip-num">{{ pedido.nomeVariacao || pedido.quantidade }}</div>
           <div class="chip-leg">unidades</div>
         </div>
 
@@ -116,12 +116,8 @@
       <div v-if="pedido.comprador" class="card" style="margin-top:16px">
         <div class="secao-titulo" style="margin-bottom:8px">Destinatário</div>
         <div class="destinatario-info">
-          <div class="dest-nome">{{ pedido.comprador.nomeDestinatario || pedido.comprador.nomeUsuario }}</div>
-          <div v-if="pedido.comprador.telefone" class="dest-linha">📞 {{ pedido.comprador.telefone }}</div>
-          <div v-if="pedido.comprador.cpf" class="dest-linha">CPF: {{ pedido.comprador.cpf }}</div>
-          <div v-if="pedido.comprador.endereco" class="dest-linha">
-            {{ pedido.comprador.endereco }}
-          </div>
+          <div class="dest-nome">{{ pedido.comprador.nomeUsuario }}</div>
+          <div v-if="pedido.comprador.endereco" class="dest-linha">{{ pedido.comprador.endereco }}</div>
           <div v-if="pedido.comprador.bairro" class="dest-linha">{{ pedido.comprador.bairro }}</div>
           <div v-if="pedido.comprador.cidade || pedido.comprador.uf" class="dest-linha">
             {{ pedido.comprador.cidade }}<span v-if="pedido.comprador.uf"> / {{ pedido.comprador.uf }}</span>

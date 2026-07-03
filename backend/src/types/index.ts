@@ -14,6 +14,7 @@ export type StatusPedido = 'em_producao' | 'despachado' | 'cancelado'
 export interface CriarPedidoDTO {
   idShopee: string
   nomeProduto: string
+  nomeVariacao?: string
   quantidade: number
   modeloId?: number
   precoPago?: number

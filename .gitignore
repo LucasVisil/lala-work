@@ -13,8 +13,8 @@ build/
 .env.local
 .env.production
 
-# Prisma
-prisma/migrations/
+# Prisma seeds (não subir para produção)
+# prisma/migrations/ <- INCLUÍDO no git para deploy no Railway
 
 # Logs
 *.log

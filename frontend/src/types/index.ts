@@ -53,6 +53,7 @@ export interface Pedido {
   id: number
   idShopee: string
   nomeProduto: string
+  nomeVariacao: string | null
   quantidade: number
   precoPago: number | null
   prazoEnvio: string | null
