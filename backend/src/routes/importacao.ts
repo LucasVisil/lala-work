@@ -48,14 +48,23 @@ router.post('/preview', upload.single('planilha'), async (req: AuthRequest, res:
       return
     }
 
-    // Buscar IDs já existentes — separar ativos de cancelados
+    // Buscar IDs já existentes — separar ativos (com/sem variação) de cancelados
     const idsNaPlanilha = rows.map((r) => String(r[COLUNAS.idPedido] || '')).filter(Boolean)
     const pedidosExistentes = await prisma.pedido.findMany({
       where: { idShopee: { in: idsNaPlanilha } },
-      select: { idShopee: true, status: true },
+      select: { idShopee: true, status: true, nomeVariacao: true },
     })
+    // Ativos SEM nomeVariacao → atualizar variação
+    const idsSemVariacao = new Map(
+      pedidosExistentes
+        .filter(p => p.status !== 'cancelado' && !p.nomeVariacao)
+        .map(p => [p.idShopee, true])
+    )
+    // Ativos COM nomeVariacao → duplicados normais (ignorar)
     const idsAtivos = new Set(
-      pedidosExistentes.filter(p => p.status !== 'cancelado').map(p => p.idShopee)
+      pedidosExistentes
+        .filter(p => p.status !== 'cancelado' && p.nomeVariacao)
+        .map(p => p.idShopee)
     )
     const idsCancelados = new Set(
       pedidosExistentes.filter(p => p.status === 'cancelado').map(p => p.idShopee)
@@ -67,11 +76,20 @@ router.post('/preview', upload.single('planilha'), async (req: AuthRequest, res:
     const novos: CriarPedidoDTO[] = []
     const duplicados: string[] = []
     const aReativar: string[] = []
+    const atualizarVariacao: { idShopee: string; nomeVariacao: string }[] = []
     const semModelo: string[] = []
 
     rows.forEach((row) => {
       const idShopee = String(row[COLUNAS.idPedido] || '').trim()
       if (!idShopee) return
+
+      // Pedido ativo sem variação → atualizar variação silenciosamente
+      if (idsSemVariacao.has(idShopee)) {
+        const variacao = row[COLUNAS.nomeVariacao] ? String(row[COLUNAS.nomeVariacao]) : ''
+        if (variacao) atualizarVariacao.push({ idShopee, nomeVariacao: variacao })
+        else duplicados.push(idShopee)
+        return
+      }
 
       if (idsAtivos.has(idShopee)) {
         duplicados.push(idShopee)
@@ -135,11 +153,13 @@ router.post('/preview', upload.single('planilha'), async (req: AuthRequest, res:
         novos: novos.length,
         duplicados: duplicados.length,
         aReativar: aReativar.length,
+        atualizarVariacao: atualizarVariacao.length,
         semModelo: [...new Set(semModelo)],
       },
       novos,
       duplicados,
       aReativar,
+      atualizarVariacao,
     })
   } catch {
     res.status(500).json({ erro: 'Erro ao processar planilha' })
@@ -149,14 +169,33 @@ router.post('/preview', upload.single('planilha'), async (req: AuthRequest, res:
 // ── POST /importacao/confirmar — criar pedidos importados ─────
 router.post('/confirmar', async (req: AuthRequest, res: Response): Promise<void> => {
   try {
-    const { pedidos, aReativar = [] }: { pedidos: CriarPedidoDTO[]; aReativar: string[] } = req.body
+    const {
+      pedidos,
+      aReativar = [],
+      atualizarVariacao = [],
+    }: {
+      pedidos: CriarPedidoDTO[]
+      aReativar: string[]
+      atualizarVariacao: { idShopee: string; nomeVariacao: string }[]
+    } = req.body
 
     const etapasTemplate = await prisma.etapaTemplate.findMany({
       where: { templateId: 1 },
       orderBy: { ordem: 'asc' },
     })
 
-    const resultados = { criados: 0, reativados: 0, erros: 0, ids: [] as string[] }
+    const resultados = { criados: 0, reativados: 0, variacaoAtualizada: 0, erros: 0, ids: [] as string[] }
+
+    // ── Atualizar nomeVariacao em pedidos existentes sem variação ──
+    for (const { idShopee, nomeVariacao } of atualizarVariacao) {
+      try {
+        await prisma.pedido.update({
+          where: { idShopee },
+          data: { nomeVariacao },
+        })
+        resultados.variacaoAtualizada++
+      } catch { resultados.erros++ }
+    }
 
     // ── Reativar pedidos cancelados ──────────────────────────
     for (const idShopee of aReativar) {
@@ -234,6 +273,7 @@ router.post('/confirmar', async (req: AuthRequest, res: Response): Promise<void>
     const msgs = []
     if (resultados.criados > 0) msgs.push(`${resultados.criados} novo(s) pedido(s) criado(s)`)
     if (resultados.reativados > 0) msgs.push(`${resultados.reativados} pedido(s) cancelado(s) reativado(s)`)
+    if (resultados.variacaoAtualizada > 0) msgs.push(`${resultados.variacaoAtualizada} pedido(s) atualizados com variação`)
 
     res.status(201).json({
       mensagem: msgs.join(' e ') || 'Nenhuma alteração',

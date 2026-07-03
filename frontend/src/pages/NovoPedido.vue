@@ -229,9 +229,10 @@ const salvando = ref(false)
 const erroUpload = ref('')
 
 interface Preview {
-  resumo: { total: number; novos: number; duplicados: number; aReativar: number; semModelo: string[] }
+  resumo: { total: number; novos: number; duplicados: number; aReativar: number; atualizarVariacao: number; semModelo: string[] }
   novos: Array<{ idShopee: string; nomeProduto: string; quantidade: number; prazoEnvio?: string }>
   aReativar: string[]
+  atualizarVariacao: { idShopee: string; nomeVariacao: string }[]
 }
 
 const preview = ref<Preview | null>(null)
@@ -309,12 +310,13 @@ async function processarArquivo(file: File) {
 }
 
 async function confirmarImport() {
-  if (!preview.value?.novos.length && !preview.value?.aReativar?.length) return
+  if (!preview.value?.novos.length && !preview.value?.aReativar?.length && !preview.value?.atualizarVariacao?.length) return
   importando.value = true
   try {
     const { data } = await api.post('/importacao/confirmar', {
       pedidos: preview.value.novos,
       aReativar: preview.value.aReativar || [],
+      atualizarVariacao: preview.value.atualizarVariacao || [],
     })
     alert(`✅ ${data.criados} pedido(s) importado(s) com sucesso!`)
     router.push('/')
