@@ -82,7 +82,7 @@ let debounceTimer: ReturnType<typeof setTimeout>
 
 const totalPaginas = computed(() => Math.ceil(total.value / limite))
 
-const filtros = [
+const filtros: { value: string; label: string; count?: number }[] = [
   { value: '', label: 'Todos' },
   { value: 'em_producao', label: 'Em produção' },
   { value: 'despachado', label: 'Despachados' },
