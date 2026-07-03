@@ -1,8 +1,8 @@
 <template>
   <div class="login-wrap">
     <div class="login-card">
-      <div class="login-logo">🎀</div>
-      <h1 class="login-title">Artesã OS</h1>
+      <img src="/logo.jpg" alt="Lala-Work" class="login-logo" />
+      <h1 class="login-title">Lala-Work</h1>
       <p class="login-sub">Sistema de gestão de produção</p>
 
       <form @submit.prevent="entrar" class="login-form">
@@ -88,9 +88,13 @@ async function entrar() {
 }
 
 .login-logo {
-  font-size: 40px;
-  text-align: center;
-  margin-bottom: 8px;
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+  object-fit: cover;
+  display: block;
+  margin: 0 auto 12px;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.10);
 }
 
 .login-title {
