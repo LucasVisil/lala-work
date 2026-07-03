@@ -50,7 +50,7 @@ router.post('/login', loginLimiter, async (req: Request, res: Response): Promise
     const token = jwt.sign(
       { userId: usuario.id, email: usuario.email },
       process.env.JWT_SECRET!,
-      { expiresIn: process.env.JWT_EXPIRES_IN || '7d' }
+      { expiresIn: 60 * 60 * 24 * 7 } // 7 dias em segundos
     )
 
     res.json({
