@@ -1,0 +1,243 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// ─────────────────────────────────────────────
+// USUÁRIO E AUTENTICAÇÃO
+// ─────────────────────────────────────────────
+
+model Usuario {
+  id        Int      @id @default(autoincrement())
+  nome      String
+  email     String   @unique
+  senha     String
+  ativo     Boolean  @default(true)
+  criadoEm DateTime @default(now()) @map("criado_em")
+  pedidos   Pedido[]
+  lotes     Lote[]
+
+  @@map("usuarios")
+}
+
+// ─────────────────────────────────────────────
+// CONFIGURAÇÃO DE PROFISSÃO (extensível para outros profissionais)
+// ─────────────────────────────────────────────
+
+model TemplateProfissao {
+  id          Int             @id @default(autoincrement())
+  nome        String          // "Artesã de caixas de festa"
+  descricao   String?
+  ativo       Boolean         @default(true)
+  criadoEm   DateTime        @default(now()) @map("criado_em")
+  etapas      EtapaTemplate[]
+  modelos     ModeloCaixa[]
+
+  @@map("templates_profissao")
+}
+
+model EtapaTemplate {
+  id           Int               @id @default(autoincrement())
+  templateId   Int               @map("template_id")
+  template     TemplateProfissao @relation(fields: [templateId], references: [id])
+  nome         String            // "Arte", "Impressão", "Corte e Vinco"...
+  ordem        Int
+  descricao    String?
+  criadoEm    DateTime          @default(now()) @map("criado_em")
+  etapasPedido EtapaDoPedido[]
+
+  @@map("etapas_template")
+}
+
+// ─────────────────────────────────────────────
+// CATÁLOGO DE MODELOS DE CAIXA
+// ─────────────────────────────────────────────
+
+model ModeloCaixa {
+  id             Int               @id @default(autoincrement())
+  templateId     Int               @map("template_id")
+  template       TemplateProfissao @relation(fields: [templateId], references: [id])
+  nome           String            // "Caixinha Unicórnio P"
+  nomesShopee    Json?             // ["Kit Caixinha Unicórnio P 10un", "Caixinha Unicornio Pequena"]
+  precoSugerido  Decimal           @db.Decimal(10, 2) @map("preco_sugerido")
+  ativo          Boolean           @default(true)
+  criadoEm      DateTime          @default(now()) @map("criado_em")
+  pedidos        Pedido[]
+  insumosModelo  InsumoModelo[]
+
+  @@map("modelos_caixa")
+}
+
+// ─────────────────────────────────────────────
+// COMPRADOR (entidade leve — sem CRM no MVP)
+// ─────────────────────────────────────────────
+
+model Comprador {
+  id               Int      @id @default(autoincrement())
+  nomeUsuario      String   @map("nome_usuario")      // username Shopee
+  nomeDestinatario String?  @map("nome_destinatario")
+  telefone         String?
+  cpf              String?
+  endereco         String?
+  bairro           String?
+  cidade           String?
+  uf               String?
+  cep              String?
+  pais             String?  @default("BR")
+  criadoEm        DateTime @default(now()) @map("criado_em")
+  pedidos          Pedido[]
+
+  @@map("compradores")
+}
+
+// ─────────────────────────────────────────────
+// PEDIDO (entidade central)
+// ─────────────────────────────────────────────
+
+model Pedido {
+  id                  Int           @id @default(autoincrement())
+  idShopee            String        @unique @map("id_shopee")
+  canal               String        @default("shopee")
+  usuarioId           Int           @map("usuario_id")
+  usuario             Usuario       @relation(fields: [usuarioId], references: [id])
+  compradorId         Int?          @map("comprador_id")
+  comprador           Comprador?    @relation(fields: [compradorId], references: [id])
+  modeloId            Int?          @map("modelo_id")
+  modelo              ModeloCaixa?  @relation(fields: [modeloId], references: [id])
+  nomeProduto         String        @map("nome_produto")
+  quantidade          Int
+  precoPago           Decimal?      @db.Decimal(10, 2) @map("preco_pago")
+  prazoEnvio          DateTime?     @map("prazo_envio")
+  observacaoComprador String?       @db.Text @map("observacao_comprador")
+  nota                String?       @db.Text
+  status              String        @default("em_producao") // em_producao | despachado | cancelado
+  etapaAtualOrdem     Int?          @map("etapa_atual_ordem")
+  despachado_em       DateTime?
+  codigoRastreio      String?       @map("codigo_rastreio")
+  cancelado_em        DateTime?
+  criadoEm           DateTime      @default(now()) @map("criado_em")
+  etapas              EtapaDoPedido[]
+  movimentacoes       MovimentacaoEstoque[]
+
+  @@map("pedidos")
+}
+
+// ─────────────────────────────────────────────
+// ETAPAS DO PEDIDO (state machine)
+// ─────────────────────────────────────────────
+
+model EtapaDoPedido {
+  id              Int           @id @default(autoincrement())
+  pedidoId        Int           @map("pedido_id")
+  pedido          Pedido        @relation(fields: [pedidoId], references: [id], onDelete: Cascade)
+  etapaTemplateId Int           @map("etapa_template_id")
+  etapaTemplate   EtapaTemplate @relation(fields: [etapaTemplateId], references: [id])
+  loteId          Int?          @map("lote_id")
+  lote            Lote?         @relation(fields: [loteId], references: [id])
+  status          String        @default("pendente") // pendente | em_andamento | concluida
+  ordem           Int
+  iniciadaEm     DateTime?     @map("iniciada_em")
+  concluidaEm    DateTime?     @map("concluida_em")
+  observacao      String?       @db.Text
+  correcoes       Int           @default(0)  // contador de correções nesta etapa
+  criadoEm       DateTime      @default(now()) @map("criado_em")
+  fotos           Foto[]
+
+  @@map("etapas_do_pedido")
+}
+
+// ─────────────────────────────────────────────
+// LOTE (agrupamento para ações em massa)
+// ─────────────────────────────────────────────
+
+model Lote {
+  id            Int             @id @default(autoincrement())
+  usuarioId     Int             @map("usuario_id")
+  usuario       Usuario         @relation(fields: [usuarioId], references: [id])
+  tipoEtapa     String          @map("tipo_etapa")  // "Impressão", "Corte e Vinco"...
+  status        String          @default("em_andamento") // em_andamento | concluido
+  criadoEm     DateTime        @default(now()) @map("criado_em")
+  concluidoEm  DateTime?       @map("concluido_em")
+  etapas        EtapaDoPedido[]
+
+  @@map("lotes")
+}
+
+// ─────────────────────────────────────────────
+// FOTOS POR ETAPA
+// ─────────────────────────────────────────────
+
+model Foto {
+  id             Int           @id @default(autoincrement())
+  etapaPedidoId Int           @map("etapa_pedido_id")
+  etapaPedido    EtapaDoPedido @relation(fields: [etapaPedidoId], references: [id], onDelete: Cascade)
+  url            String
+  criadoEm      DateTime      @default(now()) @map("criado_em")
+
+  @@map("fotos")
+}
+
+// ─────────────────────────────────────────────
+// INSUMOS E ESTOQUE
+// ─────────────────────────────────────────────
+
+model Insumo {
+  id                    Int                   @id @default(autoincrement())
+  nome                  String                // "Folha A4 branca", "Cordão branco fino"
+  unidade               String                // "folha", "unidade", "cartucho", "rolo"
+  modeloGestao          String                @map("modelo_gestao") // por_unidade | por_pedido | por_ciclo
+  consumoPorUnidade     Decimal?              @db.Decimal(10, 4) @map("consumo_por_unidade")
+  consumoPorPedido      Decimal?              @db.Decimal(10, 4) @map("consumo_por_pedido")
+  estoqueAtual          Decimal               @db.Decimal(10, 2) @map("estoque_atual")
+  estoqueMinimo         Decimal               @db.Decimal(10, 2) @map("estoque_minimo")
+  antecedenciaAvisoDias Int?                  @map("antecedencia_aviso_dias")
+  ativo                 Boolean               @default(true)
+  criadoEm             DateTime              @default(now()) @map("criado_em")
+  insumosModelo         InsumoModelo[]
+  movimentacoes         MovimentacaoEstoque[]
+  reposicoes            ReposicaoInsumo[]
+
+  @@map("insumos")
+}
+
+model InsumoModelo {
+  id                   Int         @id @default(autoincrement())
+  insumoId             Int         @map("insumo_id")
+  insumo               Insumo      @relation(fields: [insumoId], references: [id])
+  modeloId             Int         @map("modelo_id")
+  modelo               ModeloCaixa @relation(fields: [modeloId], references: [id])
+  quantidadePorUnidade Decimal     @db.Decimal(10, 4) @default(0) @map("quantidade_por_unidade")
+  quantidadePorPedido  Decimal     @db.Decimal(10, 4) @default(0) @map("quantidade_por_pedido")
+
+  @@unique([insumoId, modeloId])
+  @@map("insumos_modelo")
+}
+
+model MovimentacaoEstoque {
+  id        Int      @id @default(autoincrement())
+  insumoId  Int      @map("insumo_id")
+  insumo    Insumo   @relation(fields: [insumoId], references: [id])
+  pedidoId  Int?     @map("pedido_id")
+  pedido    Pedido?  @relation(fields: [pedidoId], references: [id])
+  tipo      String   // entrada | saida
+  quantidade Decimal @db.Decimal(10, 2)
+  origem    String   // conclusao_etapa | reposicao_manual | ajuste
+  criadoEm DateTime @default(now()) @map("criado_em")
+
+  @@map("movimentacoes_estoque")
+}
+
+model ReposicaoInsumo {
+  id                          Int      @id @default(autoincrement())
+  insumoId                    Int      @map("insumo_id")
+  insumo                      Insumo   @relation(fields: [insumoId], references: [id])
+  quantidadeReposta           Decimal  @db.Decimal(10, 2) @map("quantidade_reposta")
+  unidadesProduzinasNoCiclo  Int?     @map("unidades_produzidas_no_ciclo")
+  repostoEm                  DateTime @default(now()) @map("reposto_em")
+
+  @@map("reposicoes_insumo")
+}

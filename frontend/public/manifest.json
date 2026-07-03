@@ -1,0 +1,14 @@
+{
+  "name": "Lala-Work",
+  "short_name": "Lala-Work",
+  "description": "Sistema de Gestão de Produção - Lala Personalizados",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F0EDE8",
+  "theme_color": "#1D9E75",
+  "orientation": "portrait",
+  "icons": [
+    { "src": "/logo.jpg", "sizes": "192x192", "type": "image/jpeg" },
+    { "src": "/logo.jpg", "sizes": "512x512", "type": "image/jpeg" }
+  ]
+}
