@@ -34,7 +34,9 @@ export interface Comprador {
   nomeUsuario: string
   nomeDestinatario: string | null
   telefone: string | null
+  cpf: string | null
   endereco: string | null
+  bairro: string | null
   cidade: string | null
   uf: string | null
   cep: string | null
