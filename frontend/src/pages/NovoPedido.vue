@@ -61,6 +61,10 @@
             <span class="resumo-num">{{ preview.resumo.novos }}</span>
             <span class="resumo-label">novos</span>
           </div>
+          <div v-if="preview.resumo.aReativar" class="resumo-item resumo-item--teal">
+            <span class="resumo-num">{{ preview.resumo.aReativar }}</span>
+            <span class="resumo-label">reativar</span>
+          </div>
           <div class="resumo-item resumo-item--cinza">
             <span class="resumo-num">{{ preview.resumo.duplicados }}</span>
             <span class="resumo-label">já existem</span>
@@ -69,6 +73,11 @@
             <span class="resumo-num">{{ preview.resumo.semModelo.length }}</span>
             <span class="resumo-label">sem modelo</span>
           </div>
+        </div>
+        
+        <!-- Aviso reativação -->
+        <div v-if="preview.resumo.aReativar" class="aviso-reativar">
+          ↩ {{ preview.resumo.aReativar }} pedido(s) cancelado(s) serão reativados e voltarão para produção.
         </div>
 
         <!-- Aviso sem modelo -->
@@ -220,8 +229,9 @@ const salvando = ref(false)
 const erroUpload = ref('')
 
 interface Preview {
-  resumo: { total: number; novos: number; duplicados: number; semModelo: string[] }
+  resumo: { total: number; novos: number; duplicados: number; aReativar: number; semModelo: string[] }
   novos: Array<{ idShopee: string; nomeProduto: string; quantidade: number; prazoEnvio?: string }>
+  aReativar: string[]
 }
 
 const preview = ref<Preview | null>(null)
@@ -299,10 +309,13 @@ async function processarArquivo(file: File) {
 }
 
 async function confirmarImport() {
-  if (!preview.value?.novos.length) return
+  if (!preview.value?.novos.length && !preview.value?.aReativar?.length) return
   importando.value = true
   try {
-    const { data } = await api.post('/importacao/confirmar', { pedidos: preview.value.novos })
+    const { data } = await api.post('/importacao/confirmar', {
+      pedidos: preview.value.novos,
+      aReativar: preview.value.aReativar || [],
+    })
     alert(`✅ ${data.criados} pedido(s) importado(s) com sucesso!`)
     router.push('/')
   } catch (err: unknown) {

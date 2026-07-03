@@ -18,6 +18,14 @@
       </button>
     </div>
 
+    <!-- Botão limpar cancelados -->
+    <div v-if="statusFiltro === 'cancelado' && pedidos.length" class="barra-limpar">
+      <span class="limpar-info">{{ total }} pedido(s) cancelado(s)</span>
+      <button class="btn-limpar" :disabled="limpando" @click="limparCancelados">
+        {{ limpando ? 'Removendo...' : '🗑 Limpar todos cancelados' }}
+      </button>
+    </div>
+
     <!-- Loading -->
     <div v-if="carregando" class="estado-loading">Carregando...</div>
 
@@ -132,6 +140,23 @@ async function carregar() {
   carregando.value = false
 }
 
+const limpando = ref(false)
+
+async function limparCancelados() {
+  if (!confirm(`Remover todos os ${total.value} pedido(s) cancelados? Esta ação não pode ser desfeita.`)) return
+  limpando.value = true
+  try {
+    const { data } = await api.delete('/pedidos/cancelados')
+    alert(data.mensagem)
+    statusFiltro.value = ''
+    await carregar()
+  } catch {
+    alert('Erro ao remover pedidos cancelados.')
+  } finally {
+    limpando.value = false
+  }
+}
+
 onMounted(carregar)
 </script>
 
@@ -159,4 +184,15 @@ onMounted(carregar)
 .paginacao { display:flex; justify-content:center; align-items:center; gap:16px; padding:16px 0; font-size:13px; }
 .paginacao button { padding:7px 14px; border-radius:8px; border:0.5px solid #D8D5CF; background:#F4F1EC; cursor:pointer; font-size:12px; }
 .paginacao button:disabled { opacity:.4; cursor:default; }
+.barra-limpar {
+  display: flex; justify-content: space-between; align-items: center;
+  background: #FCEBEB; border: 0.5px solid #A32D2D; border-radius: 10px;
+  padding: 10px 14px; margin-bottom: 12px;
+}
+.limpar-info { font-size: 13px; color: #A32D2D; }
+.btn-limpar {
+  padding: 8px 14px; border-radius: 8px; background: #A32D2D; color: #fff;
+  border: none; font-size: 12px; font-weight: 500; cursor: pointer;
+}
+.btn-limpar:disabled { opacity: .6; cursor: not-allowed; }
 </style>

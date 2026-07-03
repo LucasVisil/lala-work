@@ -346,4 +346,32 @@ router.patch('/:id/despachar', async (req: AuthRequest, res: Response): Promise<
   }
 })
 
+
+// ── DELETE /pedidos/cancelados — limpar todos cancelados ─────
+router.delete('/cancelados', async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    // Buscar IDs dos pedidos cancelados do usuário
+    const cancelados = await prisma.pedido.findMany({
+      where: { usuarioId: req.userId, status: 'cancelado' },
+      select: { id: true },
+    })
+
+    if (!cancelados.length) {
+      res.json({ mensagem: 'Nenhum pedido cancelado encontrado', removidos: 0 })
+      return
+    }
+
+    const ids = cancelados.map(p => p.id)
+
+    // Deletar em cascata (etapas e fotos são deletadas via onDelete: Cascade no schema)
+    await prisma.pedido.deleteMany({
+      where: { id: { in: ids }, usuarioId: req.userId, status: 'cancelado' },
+    })
+
+    res.json({ mensagem: `${ids.length} pedido(s) cancelado(s) removido(s)`, removidos: ids.length })
+  } catch {
+    res.status(500).json({ erro: 'Erro ao remover pedidos cancelados' })
+  }
+})
+
 export default router

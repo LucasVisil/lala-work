@@ -47,27 +47,39 @@ router.post('/preview', upload.single('planilha'), async (req: AuthRequest, res:
       return
     }
 
-    // Buscar IDs já existentes
+    // Buscar IDs já existentes — separar ativos de cancelados
     const idsNaPlanilha = rows.map((r) => String(r[COLUNAS.idPedido] || '')).filter(Boolean)
     const pedidosExistentes = await prisma.pedido.findMany({
       where: { idShopee: { in: idsNaPlanilha } },
-      select: { idShopee: true },
+      select: { idShopee: true, status: true },
     })
-    const idsExistentes = new Set(pedidosExistentes.map((p) => p.idShopee))
+    const idsAtivos = new Set(
+      pedidosExistentes.filter(p => p.status !== 'cancelado').map(p => p.idShopee)
+    )
+    const idsCancelados = new Set(
+      pedidosExistentes.filter(p => p.status === 'cancelado').map(p => p.idShopee)
+    )
 
     // Buscar modelos para mapeamento automático
     const modelos = await prisma.modeloCaixa.findMany({ where: { ativo: true } })
 
     const novos: CriarPedidoDTO[] = []
     const duplicados: string[] = []
+    const aReativar: string[] = []
     const semModelo: string[] = []
 
     rows.forEach((row) => {
       const idShopee = String(row[COLUNAS.idPedido] || '').trim()
       if (!idShopee) return
 
-      if (idsExistentes.has(idShopee)) {
+      if (idsAtivos.has(idShopee)) {
         duplicados.push(idShopee)
+        return
+      }
+      
+      // Se estava cancelado, marca para reativar (não cria novo)
+      if (idsCancelados.has(idShopee)) {
+        aReativar.push(idShopee)
         return
       }
 
@@ -120,10 +132,12 @@ router.post('/preview', upload.single('planilha'), async (req: AuthRequest, res:
         total: rows.length,
         novos: novos.length,
         duplicados: duplicados.length,
+        aReativar: aReativar.length,
         semModelo: [...new Set(semModelo)],
       },
       novos,
       duplicados,
+      aReativar,
     })
   } catch {
     res.status(500).json({ erro: 'Erro ao processar planilha' })
@@ -133,25 +147,49 @@ router.post('/preview', upload.single('planilha'), async (req: AuthRequest, res:
 // ── POST /importacao/confirmar — criar pedidos importados ─────
 router.post('/confirmar', async (req: AuthRequest, res: Response): Promise<void> => {
   try {
-    const { pedidos }: { pedidos: CriarPedidoDTO[] } = req.body
-
-    if (!pedidos?.length) {
-      res.status(400).json({ erro: 'Nenhum pedido para importar' })
-      return
-    }
+    const { pedidos, aReativar = [] }: { pedidos: CriarPedidoDTO[]; aReativar: string[] } = req.body
 
     const etapasTemplate = await prisma.etapaTemplate.findMany({
       where: { templateId: 1 },
       orderBy: { ordem: 'asc' },
     })
 
-    const resultados = { criados: 0, erros: 0, ids: [] as string[] }
+    const resultados = { criados: 0, reativados: 0, erros: 0, ids: [] as string[] }
+
+    // ── Reativar pedidos cancelados ──────────────────────────
+    for (const idShopee of aReativar) {
+      try {
+        const pedido = await prisma.pedido.findUnique({
+          where: { idShopee },
+          include: { etapas: true },
+        })
+        if (!pedido || pedido.status !== 'cancelado') continue
+
+        // Resetar status e etapas
+        await prisma.pedido.update({
+          where: { idShopee },
+          data: { status: 'em_producao', cancelado_em: null, etapaAtualOrdem: 1 },
+        })
+        await prisma.etapaDoPedido.updateMany({
+          where: { pedidoId: pedido.id },
+          data: { status: 'pendente', iniciadaEm: null, concluidaEm: null, correcoes: 0 },
+        })
+
+        resultados.reativados++
+        resultados.ids.push(idShopee)
+      } catch { resultados.erros++ }
+    }
+
+    if (!pedidos?.length && !aReativar?.length) {
+      res.status(400).json({ erro: 'Nenhum pedido para importar ou reativar' })
+      return
+    }
 
     for (const dados of pedidos) {
       try {
         // Verificar duplicata (segurança extra)
         const existente = await prisma.pedido.findUnique({ where: { idShopee: dados.idShopee } })
-        if (existente) { resultados.erros++; continue }
+        if (existente && existente.status !== 'cancelado') { resultados.erros++; continue }
 
         // Upsert do comprador
         let compradorId: number | undefined
@@ -190,8 +228,12 @@ router.post('/confirmar', async (req: AuthRequest, res: Response): Promise<void>
       }
     }
 
+    const msgs = []
+    if (resultados.criados > 0) msgs.push(`${resultados.criados} novo(s) pedido(s) criado(s)`)
+    if (resultados.reativados > 0) msgs.push(`${resultados.reativados} pedido(s) cancelado(s) reativado(s)`)
+
     res.status(201).json({
-      mensagem: `${resultados.criados} pedido(s) importado(s) com sucesso`,
+      mensagem: msgs.join(' e ') || 'Nenhuma alteração',
       ...resultados,
     })
   } catch {
