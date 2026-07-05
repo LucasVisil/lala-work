@@ -58,15 +58,31 @@ router.post('/:id/concluir', async (req: AuthRequest, res: Response): Promise<vo
       res.status(404).json({ erro: 'Etapa não encontrada' })
       return
     }
-    if (etapa.status !== 'em_andamento') {
-      res.status(400).json({ erro: 'Etapa precisa estar em andamento para ser concluída' })
+    if (etapa.status === 'concluida') {
+      res.status(400).json({ erro: 'Etapa já foi concluída' })
       return
+    }
+    // Conferência DEVE ser iniciada individualmente (checklist obrigatório)
+    if (etapa.status === 'pendente' && etapa.etapaTemplate.nome === 'Conferência') {
+      res.status(400).json({ erro: 'A etapa de Conferência precisa ser iniciada antes de ser concluída' })
+      return
+    }
+
+    // Se pendente e não é Conferência: auto-inicia (registra início e conclusão juntos)
+    const agora = new Date()
+    const dadosUpdate: Record<string, unknown> = {
+      status: 'concluida',
+      concluidaEm: agora,
+      observacao,
+    }
+    if (etapa.status === 'pendente') {
+      dadosUpdate.iniciadaEm = agora
     }
 
     // Concluir a etapa
     const etapaAtualizada = await prisma.etapaDoPedido.update({
       where: { id: etapa.id },
-      data: { status: 'concluida', concluidaEm: new Date(), observacao },
+      data: dadosUpdate,
       include: { etapaTemplate: true },
     })
 

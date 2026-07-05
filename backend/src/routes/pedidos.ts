@@ -12,8 +12,13 @@ router.get('/', async (req: AuthRequest, res: Response): Promise<void> => {
     const { status, etapa, busca, page = '1', limit = '20' } = req.query
 
     const where: Record<string, unknown> = { usuarioId: req.userId }
+    const { status, busca, tema, page = '1', limit = '20' } = req.query
 
     if (status) where.status = status
+    if (tema) {
+      // Filtra por substring do nomeProduto (o tema extraído é substring do nome completo)
+      where.nomeProduto = { contains: String(tema) }
+    }
     if (busca) {
       where.OR = [
         { idShopee: { contains: String(busca) } },
@@ -200,6 +205,21 @@ router.get('/home', async (req: AuthRequest, res: Response): Promise<void> => {
     })
   } catch {
     res.status(500).json({ erro: 'Erro ao carregar dados da home' })
+  }
+})
+
+// ── GET /pedidos/temas — temas únicos dos pedidos ativos ─────
+router.get('/temas', async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    const pedidos = await prisma.pedido.findMany({
+      where: { usuarioId: req.userId, status: 'em_producao' },
+      select: { nomeProduto: true },
+      distinct: ['nomeProduto'],
+      orderBy: { nomeProduto: 'asc' },
+    })
+    res.json(pedidos.map(p => p.nomeProduto))
+  } catch {
+    res.status(500).json({ erro: 'Erro ao buscar temas' })
   }
 })
 

@@ -13,9 +13,14 @@
     <template v-else-if="pedido">
 
       <!-- ① NOTA DE PRODUÇÃO — destaque máximo no topo -->
-      <div v-if="pedido.nota" class="card card-nota-producao">
-        <div class="nota-tag">📝 NOTA DE PRODUÇÃO</div>
-        <div class="nota-conteudo">{{ pedido.nota }}</div>
+      <div :class="['card', pedido.nota ? 'card-nota-producao' : 'card-nota-vazia']"
+           @click="abrirEditarNota">
+        <div class="nota-tag-row">
+          <div class="nota-tag">📝 NOTA DE PRODUÇÃO</div>
+          <button class="nota-editar-btn">✏️ Editar</button>
+        </div>
+        <div v-if="pedido.nota" class="nota-conteudo">{{ pedido.nota }}</div>
+        <div v-else class="nota-conteudo-vazia">Toque para adicionar nota de produção</div>
       </div>
 
       <!-- ② OBSERVAÇÃO DO COMPRADOR — se houver -->
@@ -134,6 +139,32 @@
       </div>
 
     </template>
+
+    <!-- Modal editar nota de produção -->
+    <div v-if="modalNota" class="modal-overlay" @click.self="modalNota = false">
+      <div class="modal-nota">
+        <div class="modal-nota-header">
+          <span class="modal-nota-titulo">📝 Nota de produção</span>
+          <button class="btn-fechar-modal" @click="modalNota = false">✕</button>
+        </div>
+        <div class="modal-nota-body">
+          <div class="modal-nota-hint">Nome, tema, idade e qualquer info para personalizar</div>
+          <textarea
+            v-model="notaEditando"
+            class="modal-nota-textarea"
+            placeholder="Ex: Alice 7 anos - tema unicórnio"
+            rows="4"
+            autofocus
+          ></textarea>
+        </div>
+        <div class="modal-nota-acoes">
+          <button class="btn btn--ghost" @click="modalNota = false">Cancelar</button>
+          <button class="btn btn--teal" :disabled="salvandoNota" @click="salvarNota">
+            {{ salvandoNota ? 'Salvando...' : 'Salvar nota' }}
+          </button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -224,6 +255,29 @@ async function confirmarCancelamento() {
   if (!confirm('Cancelar este pedido? Esta ação pode ser desfeita reimportando a planilha.')) return
   await api.patch(`/pedidos/${route.params.id}/cancelar`)
   router.push('/')
+}
+
+// ── Edição de nota ────────────────────────────────────────
+const modalNota = ref(false)
+const notaEditando = ref('')
+const salvandoNota = ref(false)
+
+function abrirEditarNota() {
+  notaEditando.value = pedido.value?.nota || ''
+  modalNota.value = true
+}
+
+async function salvarNota() {
+  salvandoNota.value = true
+  try {
+    await api.patch(`/pedidos/${route.params.id}/nota`, { nota: notaEditando.value || null })
+    if (pedido.value) pedido.value.nota = notaEditando.value || null
+    modalNota.value = false
+  } catch {
+    alert('Erro ao salvar nota. Tente novamente.')
+  } finally {
+    salvandoNota.value = false
+  }
 }
 
 onMounted(carregarPedido)
@@ -333,4 +387,43 @@ onMounted(carregarPedido)
 
 .acoes-pedido { margin-top:16px; }
 .btn-cancelar { color:#A32D2D; border-color:#A32D2D; }
+
+/* Nota vazia */
+.card-nota-vazia {
+  border:1.5px dashed #D8D5CF; background:#F7F4EE; cursor:pointer;
+}
+.nota-tag-row { display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; }
+.nota-editar-btn {
+  background:rgba(255,255,255,0.15); border:none; color:rgba(255,255,255,0.8);
+  font-size:12px; cursor:pointer; border-radius:6px; padding:3px 8px;
+}
+.card-nota-vazia .nota-editar-btn { color:#A09D97; background:#E5E2DC; }
+.nota-conteudo-vazia { font-size:13px; color:#A09D97; font-style:italic; }
+
+/* Modal editar nota */
+.modal-overlay {
+  position:fixed; inset:0; background:rgba(0,0,0,.45);
+  display:flex; align-items:flex-end; justify-content:center; z-index:200;
+}
+.modal-nota {
+  background:#FAFAF8; border-radius:20px 20px 0 0; width:100%; max-width:480px;
+  padding-bottom:env(safe-area-inset-bottom);
+}
+.modal-nota-header {
+  display:flex; justify-content:space-between; align-items:center;
+  padding:20px 20px 0;
+}
+.modal-nota-titulo { font-size:15px; font-weight:500; }
+.btn-fechar-modal { background:none; border:none; font-size:18px; cursor:pointer; color:#A09D97; }
+.modal-nota-body { padding:14px 20px; }
+.modal-nota-hint { font-size:12px; color:#A09D97; margin-bottom:10px; }
+.modal-nota-textarea {
+  width:100%; padding:12px; border-radius:10px; border:0.5px solid #D8D5CF;
+  background:#F4F1EC; font-size:15px; font-family:inherit; resize:none; outline:none;
+}
+.modal-nota-textarea:focus { border-color:#1D9E75; background:#fff; }
+.modal-nota-acoes {
+  display:flex; gap:8px; padding:0 20px 24px;
+}
+.modal-nota-acoes .btn { flex:1; padding:13px; border-radius:12px; border:none; font-size:14px; font-weight:500; cursor:pointer; font-family:inherit; }
 </style>

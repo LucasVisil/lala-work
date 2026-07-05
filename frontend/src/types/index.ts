@@ -72,7 +72,10 @@ export interface PedidoResumo {
   id: number
   idShopee: string
   nomeProduto: string
+  nomeVariacao: string | null
   quantidade: number
+  nota: string | null
+  observacaoComprador: string | null
   prazoEnvio: string | null
   status: StatusPedido
   comprador: { nomeUsuario: string; nomeDestinatario: string | null } | null

@@ -102,7 +102,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import api from '@/services/api'
 
@@ -175,6 +175,16 @@ function cancelarLote() {
   selecionados.value = []
 }
 
+const totalEtapaAtual = computed(() => {
+  if (!etapaLote.value) return 0
+  return (fila.value[etapaLote.value] || []).length
+})
+
+function selecionarTodos() {
+  const pedidosEtapa = fila.value[etapaLote.value] || []
+  selecionados.value = pedidosEtapa.map(p => p.id)
+}
+
 function toggleSelecionado(id: number) {
   const idx = selecionados.value.indexOf(id)
   if (idx >= 0) selecionados.value.splice(idx, 1)
@@ -228,6 +238,7 @@ onMounted(carregarFila)
 .btn-lote { padding: 7px 14px; border-radius: 8px; border: none; font-size: 12px; font-weight: 500; cursor: pointer; }
 .btn-lote--ghost { background: rgba(255,255,255,0.15); color: #fff; }
 .btn-lote--teal { background: #1D9E75; color: #fff; }
+.btn-lote--selall { background: rgba(255,255,255,0.1); color: #fff; font-size: 11px; padding: 4px 10px; }
 .btn-lote--teal:disabled { opacity: 0.5; }
 
 .grupo-etapa { margin-bottom: 16px; }
