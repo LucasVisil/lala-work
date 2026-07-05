@@ -19,8 +19,13 @@
     <div v-else>
       <!-- Modo seleção de lote -->
       <div v-if="modoLote" class="barra-lote">
-        <span>{{ selecionados.length }} pedido(s) selecionado(s)</span>
-        <div style="display:flex;gap:8px">
+        <div style="display:flex;flex-direction:column;gap:4px">
+          <span>{{ selecionados.length }} pedido(s) selecionado(s)</span>
+          <button class="btn-lote btn-lote--selall" @click="selecionarTodos">
+            ✓ Selecionar todos ({{ totalEtapaAtual }})
+          </button>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center">
           <button class="btn-lote btn-lote--ghost" @click="cancelarLote">Cancelar</button>
           <button class="btn-lote btn-lote--teal" :disabled="!selecionados.length"
                   @click="abrirAcaoLote">
