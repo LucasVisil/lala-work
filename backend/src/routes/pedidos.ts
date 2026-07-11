@@ -9,10 +9,9 @@ router.use(authMiddleware)
 // ── GET /pedidos — lista com filtros ──────────────────────────
 router.get('/', async (req: AuthRequest, res: Response): Promise<void> => {
   try {
-    const { status, etapa, busca, page = '1', limit = '20' } = req.query
+    const { status, etapa, busca, tema, page = '1', limit = '20' } = req.query
 
     const where: Record<string, unknown> = { usuarioId: req.userId }
-    const { status, busca, tema, page = '1', limit = '20' } = req.query
 
     if (status) where.status = status
     if (tema) {

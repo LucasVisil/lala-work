@@ -70,7 +70,8 @@
                   📅 {{ formatarData(pedido.prazoEnvio) }}
                 </span>
               </div>
-              <div class="pedido-produto">{{ pedido.nomeProduto }}</div>
+              <div class="pedido-tema-nome">{{ extrairNomeProduto(pedido.nomeProduto) }}</div>
+              <div class="pedido-nome-completo">{{ pedido.nomeProduto }}</div>
               <div class="pedido-detalhes">
                 <span>{{ pedido.quantidade }} un.</span>
                 <span v-if="pedido.comprador?.nomeDestinatario">· {{ pedido.comprador.nomeDestinatario }}</span>
@@ -110,6 +111,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import api from '@/services/api'
+import { extrairNomeProduto } from '@/utils/produto'
 
 interface PedidoFila {
   id: number
@@ -129,7 +131,7 @@ const etapasAbertas = ref(new Set<string>())
 const modoLote = ref(false)
 const selecionados = ref<number[]>([])
 const etapaLote = ref('')
-const etapaIdsLote = ref<number[]>([])
+const etapaIdPorPedido = ref<Map<number, number>>(new Map())
 const modalLote = ref(false)
 const executando = ref(false)
 
@@ -170,9 +172,12 @@ function iniciarModoLote(etapa: string, pedidos: PedidoFila[]) {
   modoLote.value = true
   etapaLote.value = etapa
   selecionados.value = []
-  etapaIdsLote.value = pedidos
-    .filter(p => p.etapaAtualInfo)
-    .map(p => p.etapaAtualInfo!.id)
+  // Mapa direto: pedidoId → etapaId (evita bug de índice ao deselecionar)
+  const mapa = new Map<number, number>()
+  pedidos.forEach(p => {
+    if (p.etapaAtualInfo) mapa.set(p.id, p.etapaAtualInfo.id)
+  })
+  etapaIdPorPedido.value = mapa
 }
 
 function cancelarLote() {
@@ -203,10 +208,10 @@ function abrirAcaoLote() {
 async function executarLote(acao: 'iniciar' | 'concluir') {
   executando.value = true
   try {
-    const etapasIds = etapaIdsLote.value.filter((_, i) => {
-      const pedidosEtapa = fila.value[etapaLote.value] || []
-      return selecionados.value.includes(pedidosEtapa[i]?.id)
-    })
+    // Busca etapaId para cada pedido selecionado via Map — sem bug de índice
+    const etapasIds = selecionados.value
+      .map(pedidoId => etapaIdPorPedido.value.get(pedidoId))
+      .filter((id): id is number => id !== undefined)
 
     if (acao === 'iniciar') {
       await api.post('/lotes', { tipoEtapa: etapaLote.value, etapasIds })

@@ -45,6 +45,7 @@
            class="pedido-item" @click="router.push(`/pedidos/${pedido.id}`)">
         <div class="pedido-left">
           <div class="pedido-tema">{{ extrairNomeProduto(pedido.nomeProduto) }}</div>
+          <div class="pedido-nome-completo">{{ pedido.nomeProduto }}</div>
           <div class="pedido-id">{{ pedido.idShopee }}</div>
           <!-- Nota de produção (prioridade) ou observação -->
           <div v-if="pedido.nota" class="pedido-nota">📝 {{ pedido.nota }}</div>
@@ -253,6 +254,7 @@ onMounted(async () => {
 .pedido-item:hover { border-color:#1D9E75; }
 
 .pedido-tema { font-size:14px; font-weight:600; color:#1A1A18; margin-bottom:2px; }
+.pedido-nome-completo { font-size:11px; color:#C0BDB8; margin-bottom:3px; line-height:1.4; }
 .pedido-id { font-size:11px; color:#A09D97; margin-bottom:4px; }
 .pedido-nota {
   font-size:12px; color:#1A1A18; font-weight:500;
